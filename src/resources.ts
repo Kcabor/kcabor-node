@@ -108,6 +108,9 @@ export class Rides extends Resource {
   cancel(id: string, params: { reason?: string } = {}, opts?: RequestOptions) { return this.post(`rides/${enc(id)}/cancel`, params, opts); }
   events(id: string) { return this.page(`rides/${enc(id)}/events`); }
   location(id: string) { return this.get(`rides/${enc(id)}/location`); }
+  tip(id: string, params: { amount: number }, opts?: RequestOptions) { return this.post(`rides/${enc(id)}/tip`, params, opts); }
+  rate(id: string, params: { rating: number; comment?: string }, opts?: RequestOptions) { return this.post(`rides/${enc(id)}/rating`, params, opts); }
+  receipt(id: string) { return this.get(`rides/${enc(id)}/receipt`); }
 }
 
 export class Bills extends Resource {
@@ -117,6 +120,7 @@ export class Bills extends Resource {
   purchase(params: Params, opts?: RequestOptions) { return this.post('bills/purchases', params, opts); }
   retrievePurchase(id: string) { return this.get(`bills/purchases/${enc(id)}`); }
   purchases(params: ListParams = {}) { return this.page('bills/purchases', params); }
+  requery(id: string, opts?: RequestOptions) { return this.post(`bills/purchases/${enc(id)}/requery`, {}, opts); }
 }
 
 export class Billing extends Resource {

@@ -1,5 +1,9 @@
 # @kcabor/node
 
+[![npm](https://img.shields.io/npm/v/@kcabor/node.svg)](https://www.npmjs.com/package/@kcabor/node) [![CI](https://github.com/Kcabor/kcabor-node/actions/workflows/ci.yml/badge.svg)](https://github.com/Kcabor/kcabor-node/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Source and issues: https://github.com/Kcabor/kcabor-node
+
 The official Node.js and TypeScript library for the [Kcabor Developer API](https://partners.kcabor.com/developers/docs) (`https://api.kcabor.com/v1`). It covers deliveries, the merchant API, errands, rides, bills, billing, webhooks, events, the sandbox and the customer OAuth API.
 
 - Has no runtime dependencies. It uses native `fetch` and Web Crypto, so it runs on Node 18+, Bun, Deno, Cloudflare Workers and Vercel Edge.
