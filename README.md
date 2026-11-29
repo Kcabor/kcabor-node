@@ -6,7 +6,7 @@ Source and issues: https://github.com/Kcabor/kcabor-node
 
 The official Node.js and TypeScript library for the [Kcabor Developer API](https://partners.kcabor.com/developers/docs) (`https://api.kcabor.com/v1`). It covers deliveries, the merchant API, errands, rides, bills, billing, webhooks, events, the sandbox and the customer OAuth API.
 
-- Has no runtime dependencies. It uses native `fetch` and Web Crypto, so it runs on Node 18+, Bun, Deno, Cloudflare Workers and Vercel Edge.
+- Has no runtime dependencies. It uses native `fetch` and Web Crypto, so it runs on Node 20+, Bun, Deno, Cloudflare Workers and Vercel Edge.
 - Ships ESM and CommonJS builds with full TypeScript types.
 - Test or live is picked from the key prefix: `kc_test_sk_…` or `kc_live_sk_…`.
 - Retries 429, 5xx and network errors with backoff, and honours `Retry-After`.
