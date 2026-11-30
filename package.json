@@ -1,6 +1,6 @@
 {
   "name": "@kcabor/node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Official Node.js / TypeScript library for the Kcabor Developer API (deliveries, merchant, errands, rides, bills, webhooks, customer OAuth).",
   "license": "MIT",
   "author": "Kcabor (https://kcabor.com)",

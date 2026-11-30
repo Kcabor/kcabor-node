@@ -48,6 +48,7 @@ export class KcaborError extends Error {
       api_error: ApiError,
     };
     const ErrorClass =
+      (error.type === 'permission_error' && error.code && CONNECT_ACCOUNT_CODES.includes(error.code) ? ConnectAccountError : undefined) ||
       (error.type && byType[error.type]) ||
       (status === 401 ? AuthenticationError
         : status === 403 ? PermissionError
@@ -68,10 +69,17 @@ export class KcaborError extends Error {
   }
 }
 
+const CONNECT_ACCOUNT_CODES = ['account_not_active', 'account_restricted', 'scope_not_granted', 'platform_not_approved', 'connect_not_enabled'];
+
 /** The key or access token is missing, invalid, revoked or expired (401). */
 export class AuthenticationError extends KcaborError {}
 /** The key may not do this: scope, IP, approval, suspension or product access (403). */
 export class PermissionError extends KcaborError {}
+/**
+ * Kcabor Connect refusal (403): account_not_active, account_restricted, scope_not_granted, platform_not_approved or
+ * connect_not_enabled. It extends PermissionError, so existing catch blocks still work. Read error.code.
+ */
+export class ConnectAccountError extends PermissionError {}
 /** Validation, state conflicts, not found, expired or used quotes. */
 export class InvalidRequestError extends KcaborError {}
 /** The Idempotency-Key was reused with a different body, or the first request is still running. */

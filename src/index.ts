@@ -1,5 +1,5 @@
 import {
-  Account, Billing, Bills, Catalogue, Customer, Deliveries, DeliveryQuotes, Errands, Events, Rides, Sandbox,
+  Account, Billing, Bills, Catalogue, Connect, ConnectedAccounts, Customer, Deliveries, DeliveryQuotes, Errands, Events, Rides, Sandbox,
   StoreOrders, Stores, WebhookEndpoints,
 } from './resources.js';
 import { Transport, type ClientOptions, type Query, type RawResponse, type RequestOptions } from './transport.js';
@@ -33,10 +33,14 @@ export class Kcabor {
   readonly webhookEndpoints: WebhookEndpoints;
   readonly events: Events;
   readonly sandbox: Sandbox;
+  /** Platforms: create, read, update and disconnect the merchants you onboard. */
+  readonly connectedAccounts: ConnectedAccounts;
+  /** Platforms: "Connect with Kcabor" code exchange. */
+  readonly connect: Connect;
   readonly environment: Environment;
   private readonly transport: Transport;
 
-  constructor(apiKey: string, options: ClientOptions = {}) {
+  constructor(private readonly apiKey: string, private readonly options: ClientOptions = {}) {
     if (!/^kc_(test|live)_sk_/.test(apiKey ?? '')) {
       throw new Error('A Kcabor secret key starts with kc_test_sk_ or kc_live_sk_. Use KcaborCustomer for OAuth access tokens.');
     }
@@ -55,6 +59,18 @@ export class Kcabor {
     this.webhookEndpoints = new WebhookEndpoints(this.transport);
     this.events = new Events(this.transport);
     this.sandbox = new Sandbox(this.transport);
+    this.connectedAccounts = new ConnectedAccounts(this.transport);
+    this.connect = new Connect(this.transport);
+  }
+
+  /**
+   * A client that acts for one connected account: every request carries Kcabor-Account: acct_...
+   * Same key and options; this client is not changed. Pass null to act for the platform itself.
+   *
+   *   await kcabor.forAccount('acct_01jf...').stores.list();
+   */
+  forAccount(account: string | null): Kcabor {
+    return new Kcabor(this.apiKey, { ...this.options, kcaborAccount: account });
   }
 
   get isTest(): boolean {
@@ -88,6 +104,8 @@ export * from './errors.js';
 export * from './types.js';
 export * as webhooks from './webhooks.js';
 export { constructEvent, verifySignature, isValidSignature, generateTestHeader, SIGNATURE_HEADER } from './webhooks.js';
+export { connectAuthorizeUrl, CONNECT_AUTHORIZE_URL } from './oauth.js';
+export type { ConnectAuthorizeParams } from './oauth.js';
 export { OAuth, generatePkce, pkceChallenge, generateState, AUTHORIZE_URL, TOKEN_BASE_URL } from './oauth.js';
 export type { CustomerScope, TokenResponse, OAuthOptions } from './oauth.js';
 export { Page } from './pagination.js';

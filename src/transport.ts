@@ -1,6 +1,6 @@
 import { ApiConnectionError, KcaborError, type ApiErrorBody } from './errors.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const DEFAULT_BASE_URL = 'https://api.kcabor.com/v1';
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -20,6 +20,8 @@ export interface ClientOptions {
   headers?: Record<string, string>;
   /** Appended to the User-Agent. */
   userAgent?: string;
+  /** Platforms (Kcabor Connect): a connected account id (acct_...) to act for on every request. Use client.forAccount() for a scoped copy. */
+  kcaborAccount?: string | null;
   /** For tests: replaces the wait between retries. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -29,6 +31,8 @@ export interface RequestOptions {
   idempotencyKey?: string | null;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Platforms: act for this connected account on this request only. Pass null to send no Kcabor-Account header even on a scoped client. */
+  kcaborAccount?: string | null;
 }
 
 export type Query = Record<string, string | number | boolean | null | undefined>;
@@ -37,6 +41,16 @@ export interface RawResponse<T = unknown> {
   status: number;
   body: T;
   headers: Record<string, string>;
+}
+
+const ACCOUNT_ID = /^acct_[A-Za-z0-9]+$/;
+
+function assertAccount(account: string | null | undefined): string | null {
+  if (account === undefined || account === null || account === '') return null;
+  if (!ACCOUNT_ID.test(account)) {
+    throw new Error(`A connected account id looks like acct_... (got "${account}").`);
+  }
+  return account;
 }
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -66,6 +80,7 @@ export class Transport {
   private readonly maxRetries: number;
   private readonly maxRetryDelay: number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly account: string | null;
 
   constructor(private readonly token: string, private readonly options: ClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
@@ -74,6 +89,7 @@ export class Transport {
       throw new Error('No fetch available. Use Node 18+ or pass options.fetch.');
     }
     this.fetchImpl = f;
+    this.account = assertAccount(options.kcaborAccount);
     this.timeout = options.timeout ?? 30_000;
     this.maxRetries = Math.max(0, options.maxRetries ?? 2);
     this.maxRetryDelay = options.maxRetryDelay ?? 30_000;
@@ -99,6 +115,8 @@ export class Transport {
       'User-Agent': `kcabor-node/${VERSION}${this.options.userAgent ? ' ' + this.options.userAgent : ''}`,
       ...this.options.headers,
     };
+    const account = opts.kcaborAccount === undefined ? this.account : assertAccount(opts.kcaborAccount);
+    if (account) headers['Kcabor-Account'] = account;
     if (method === 'POST') {
       const key = opts.idempotencyKey === undefined ? uuid() : opts.idempotencyKey;
       if (key) headers['Idempotency-Key'] = key;

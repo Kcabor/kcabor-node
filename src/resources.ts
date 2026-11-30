@@ -1,7 +1,7 @@
 import { Page } from './pagination.js';
 import type { Query, RequestOptions, Transport } from './transport.js';
 import type {
-  CreateDeliveryParams, Delivery, DeliveryQuote, DeliveryQuoteParams, KcaborObject, ListParams, Meta, Params,
+  ConnectedAccount, CreateConnectedAccountParams, CreateDeliveryParams, Delivery, DeliveryQuote, DeliveryQuoteParams, KcaborObject, ListParams, Meta, OnboardingLink, Params, UpdateConnectedAccountParams,
 } from './types.js';
 
 export interface ResponseInfo {
@@ -17,6 +17,10 @@ type Obj = KcaborObject;
 
 const enc = encodeURIComponent;
 
+/**
+ * Every method of the store, catalogue, order, delivery, quote, billing, event, account and sandbox resources
+ * takes a last `opts` argument. Platforms pass `{ kcaborAccount: 'acct_...' }` to act for one connected account on that request.
+ */
 export abstract class Resource {
   constructor(protected readonly transport: Transport) {}
 
@@ -32,8 +36,8 @@ export abstract class Resource {
     return data as WithResponse<T>;
   }
 
-  protected get<T = Obj>(path: string, query?: Query): Promise<WithResponse<T>> {
-    return this.call<T>('GET', path, undefined, undefined, query);
+  protected get<T = Obj>(path: string, query?: Query, opts?: RequestOptions): Promise<WithResponse<T>> {
+    return this.call<T>('GET', path, undefined, opts, query);
   }
 
   protected post<T = Obj>(path: string, body: unknown = {}, opts?: RequestOptions): Promise<WithResponse<T>> {
@@ -48,39 +52,39 @@ export abstract class Resource {
     return this.call<T>('PUT', path, body, opts);
   }
 
-  protected del<T = Obj>(path: string): Promise<WithResponse<T>> {
-    return this.call<T>('DELETE', path);
+  protected del<T = Obj>(path: string, opts?: RequestOptions): Promise<WithResponse<T>> {
+    return this.call<T>('DELETE', path, undefined, opts);
   }
 
-  protected async page<T = Obj>(path: string, params: ListParams = {}): Promise<Page<T>> {
-    const res = await this.transport.request<{ data?: T[]; meta?: Meta }>('GET', path, params);
+  protected async page<T = Obj>(path: string, params: ListParams = {}, opts?: RequestOptions): Promise<Page<T>> {
+    const res = await this.transport.request<{ data?: T[]; meta?: Meta }>('GET', path, params, undefined, opts);
     const data = Array.isArray(res.body?.data) ? res.body.data : [];
-    return new Page<T>(data, res.body?.meta ?? {}, (next) => this.page<T>(path, next), params);
+    return new Page<T>(data, res.body?.meta ?? {}, (next) => this.page<T>(path, next, opts), params);
   }
 }
 
 export class Account extends Resource {
-  ping() { return this.get('ping'); }
-  me() { return this.get('me'); }
+  ping(opts?: RequestOptions) { return this.get('ping', undefined, opts); }
+  me(opts?: RequestOptions) { return this.get('me', undefined, opts); }
 }
 
 export class DeliveryQuotes extends Resource {
   create(params: DeliveryQuoteParams, opts?: RequestOptions) { return this.post<DeliveryQuote>('delivery-quotes', params, opts); }
-  retrieve(id: string) { return this.get<DeliveryQuote>(`delivery-quotes/${enc(id)}`); }
+  retrieve(id: string, opts?: RequestOptions) { return this.get<DeliveryQuote>(`delivery-quotes/${enc(id)}`, undefined, opts); }
 }
 
 export class Deliveries extends Resource {
   /** Idempotency-Key is required by the API; the SDK sends one (pass your order id to make retries safe across processes). */
   create(params: CreateDeliveryParams, opts?: RequestOptions) { return this.post<Delivery>('deliveries', params, opts); }
-  retrieve(id: string) { return this.get<Delivery>(`deliveries/${enc(id)}`); }
-  list(params: ListParams & { status?: string; reference?: string; created_from?: string; created_to?: string } = {}) { return this.page<Delivery>('deliveries', params); }
+  retrieve(id: string, opts?: RequestOptions) { return this.get<Delivery>(`deliveries/${enc(id)}`, undefined, opts); }
+  list(params: ListParams & { status?: string; reference?: string; created_from?: string; created_to?: string } = {}, opts?: RequestOptions) { return this.page<Delivery>('deliveries', params, opts); }
   cancel(id: string, params: { reason?: string } = {}, opts?: RequestOptions) { return this.post<Delivery>(`deliveries/${enc(id)}/cancel`, params, opts); }
   redeliver(id: string, params: Params = {}, opts?: RequestOptions) { return this.post<Delivery>(`deliveries/${enc(id)}/redeliver`, params, opts); }
   returnToSender(id: string, params: Params = {}, opts?: RequestOptions) { return this.post<Delivery>(`deliveries/${enc(id)}/return`, params, opts); }
   tip(id: string, params: { amount: number }, opts?: RequestOptions) { return this.post<Delivery>(`deliveries/${enc(id)}/tip`, params, opts); }
-  events(id: string) { return this.page(`deliveries/${enc(id)}/events`); }
-  location(id: string) { return this.get(`deliveries/${enc(id)}/location`); }
-  proof(id: string) { return this.get(`deliveries/${enc(id)}/proof`); }
+  events(id: string, opts?: RequestOptions) { return this.page(`deliveries/${enc(id)}/events`, {}, opts); }
+  location(id: string, opts?: RequestOptions) { return this.get(`deliveries/${enc(id)}/location`, undefined, opts); }
+  proof(id: string, opts?: RequestOptions) { return this.get(`deliveries/${enc(id)}/proof`, undefined, opts); }
 }
 
 export class Errands extends Resource {
@@ -124,53 +128,53 @@ export class Bills extends Resource {
 }
 
 export class Billing extends Resource {
-  balance() { return this.get('billing/balance'); }
-  transactions(params: ListParams = {}) { return this.page('billing/transactions', params); }
-  invoices(params: ListParams = {}) { return this.page('billing/invoices', params); }
-  invoice(id: string) { return this.get(`billing/invoices/${enc(id)}`); }
+  balance(opts?: RequestOptions) { return this.get('billing/balance', undefined, opts); }
+  transactions(params: ListParams = {}, opts?: RequestOptions) { return this.page('billing/transactions', params, opts); }
+  invoices(params: ListParams = {}, opts?: RequestOptions) { return this.page('billing/invoices', params, opts); }
+  invoice(id: string, opts?: RequestOptions) { return this.get(`billing/invoices/${enc(id)}`, undefined, opts); }
 }
 
 export class Stores extends Resource {
-  list() { return this.page('stores'); }
-  retrieve(storeId: string) { return this.get(`stores/${enc(storeId)}`); }
-  update(storeId: string, params: Params) { return this.patch(`stores/${enc(storeId)}`, params); }
-  hours(storeId: string) { return this.get(`stores/${enc(storeId)}/hours`); }
-  updateHours(storeId: string, params: Params) { return this.put(`stores/${enc(storeId)}/hours`, params); }
-  open(storeId: string) { return this.post(`stores/${enc(storeId)}/open`); }
-  close(storeId: string) { return this.post(`stores/${enc(storeId)}/close`); }
-  pause(storeId: string, params: { until?: string; reason?: string } = {}) { return this.post(`stores/${enc(storeId)}/pause`, params); }
-  resume(storeId: string) { return this.post(`stores/${enc(storeId)}/resume`); }
-  earnings(storeId: string, params: Query = {}) { return this.get(`stores/${enc(storeId)}/earnings`, params); }
-  balance(storeId: string) { return this.get(`stores/${enc(storeId)}/balance`); }
-  payouts(storeId: string, params: ListParams = {}) { return this.page(`stores/${enc(storeId)}/payouts`, params); }
+  list(opts?: RequestOptions) { return this.page('stores', {}, opts); }
+  retrieve(storeId: string, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}`, undefined, opts); }
+  update(storeId: string, params: Params, opts?: RequestOptions) { return this.patch(`stores/${enc(storeId)}`, params, opts); }
+  hours(storeId: string, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}/hours`, undefined, opts); }
+  updateHours(storeId: string, params: Params, opts?: RequestOptions) { return this.put(`stores/${enc(storeId)}/hours`, params, opts); }
+  open(storeId: string, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/open`, {}, opts); }
+  close(storeId: string, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/close`, {}, opts); }
+  pause(storeId: string, params: { until?: string; reason?: string } = {}, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/pause`, params, opts); }
+  resume(storeId: string, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/resume`, {}, opts); }
+  earnings(storeId: string, params: Query = {}, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}/earnings`, params, opts); }
+  balance(storeId: string, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}/balance`, undefined, opts); }
+  payouts(storeId: string, params: ListParams = {}, opts?: RequestOptions) { return this.page(`stores/${enc(storeId)}/payouts`, params, opts); }
 }
 
 export class Catalogue extends Resource {
-  categories(storeId: string) { return this.page(`stores/${enc(storeId)}/categories`); }
-  createCategory(storeId: string, params: Params) { return this.post(`stores/${enc(storeId)}/categories`, params); }
-  updateCategory(storeId: string, categoryId: string, params: Params) { return this.patch(`stores/${enc(storeId)}/categories/${enc(categoryId)}`, params); }
-  deleteCategory(storeId: string, categoryId: string) { return this.del(`stores/${enc(storeId)}/categories/${enc(categoryId)}`); }
-  products(storeId: string, params: ListParams = {}) { return this.page(`stores/${enc(storeId)}/products`, params); }
-  product(storeId: string, productId: string) { return this.get(`stores/${enc(storeId)}/products/${enc(productId)}`); }
-  createProduct(storeId: string, params: Params) { return this.post(`stores/${enc(storeId)}/products`, params); }
-  updateProduct(storeId: string, productId: string, params: Params) { return this.patch(`stores/${enc(storeId)}/products/${enc(productId)}`, params); }
-  deleteProduct(storeId: string, productId: string) { return this.del(`stores/${enc(storeId)}/products/${enc(productId)}`); }
-  updateStock(storeId: string, productId: string, params: { in_stock?: boolean; quantity?: number; until?: string }) { return this.patch(`stores/${enc(storeId)}/products/${enc(productId)}/stock`, params); }
-  bulkStock(storeId: string, params: Params) { return this.patch(`stores/${enc(storeId)}/stock`, params); }
+  categories(storeId: string, opts?: RequestOptions) { return this.page(`stores/${enc(storeId)}/categories`, {}, opts); }
+  createCategory(storeId: string, params: Params, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/categories`, params, opts); }
+  updateCategory(storeId: string, categoryId: string, params: Params, opts?: RequestOptions) { return this.patch(`stores/${enc(storeId)}/categories/${enc(categoryId)}`, params, opts); }
+  deleteCategory(storeId: string, categoryId: string, opts?: RequestOptions) { return this.del(`stores/${enc(storeId)}/categories/${enc(categoryId)}`, opts); }
+  products(storeId: string, params: ListParams = {}, opts?: RequestOptions) { return this.page(`stores/${enc(storeId)}/products`, params, opts); }
+  product(storeId: string, productId: string, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}/products/${enc(productId)}`, undefined, opts); }
+  createProduct(storeId: string, params: Params, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/products`, params, opts); }
+  updateProduct(storeId: string, productId: string, params: Params, opts?: RequestOptions) { return this.patch(`stores/${enc(storeId)}/products/${enc(productId)}`, params, opts); }
+  deleteProduct(storeId: string, productId: string, opts?: RequestOptions) { return this.del(`stores/${enc(storeId)}/products/${enc(productId)}`, opts); }
+  updateStock(storeId: string, productId: string, params: { in_stock?: boolean; quantity?: number; until?: string }, opts?: RequestOptions) { return this.patch(`stores/${enc(storeId)}/products/${enc(productId)}/stock`, params, opts); }
+  bulkStock(storeId: string, params: Params, opts?: RequestOptions) { return this.patch(`stores/${enc(storeId)}/stock`, params, opts); }
   sync(storeId: string, params: Params, opts?: RequestOptions) { return this.post(`stores/${enc(storeId)}/catalogue/sync`, params, opts); }
-  syncs(storeId: string) { return this.page(`stores/${enc(storeId)}/catalogue/syncs`); }
-  retrieveSync(storeId: string, syncId: string) { return this.get(`stores/${enc(storeId)}/catalogue/syncs/${enc(syncId)}`); }
+  syncs(storeId: string, opts?: RequestOptions) { return this.page(`stores/${enc(storeId)}/catalogue/syncs`, {}, opts); }
+  retrieveSync(storeId: string, syncId: string, opts?: RequestOptions) { return this.get(`stores/${enc(storeId)}/catalogue/syncs/${enc(syncId)}`, undefined, opts); }
 }
 
 export class StoreOrders extends Resource {
   private path(storeId: string, orderId: string) { return `stores/${enc(storeId)}/orders/${enc(orderId)}`; }
-  list(storeId: string, params: ListParams = {}) { return this.page(`stores/${enc(storeId)}/orders`, params); }
-  retrieve(storeId: string, orderId: string) { return this.get(this.path(storeId, orderId)); }
-  adjustments(storeId: string, orderId: string) { return this.page(`${this.path(storeId, orderId)}/adjustments`); }
-  accept(storeId: string, orderId: string, params: { prep_minutes?: number } = {}) { return this.post(`${this.path(storeId, orderId)}/accept`, params); }
-  reject(storeId: string, orderId: string, params: { reason: string }) { return this.post(`${this.path(storeId, orderId)}/reject`, params); }
-  ready(storeId: string, orderId: string) { return this.post(`${this.path(storeId, orderId)}/ready`); }
-  cancel(storeId: string, orderId: string, params: { reason: string }) { return this.post(`${this.path(storeId, orderId)}/cancel`, params); }
+  list(storeId: string, params: ListParams = {}, opts?: RequestOptions) { return this.page(`stores/${enc(storeId)}/orders`, params, opts); }
+  retrieve(storeId: string, orderId: string, opts?: RequestOptions) { return this.get(this.path(storeId, orderId), undefined, opts); }
+  adjustments(storeId: string, orderId: string, opts?: RequestOptions) { return this.page(`${this.path(storeId, orderId)}/adjustments`, {}, opts); }
+  accept(storeId: string, orderId: string, params: { prep_minutes?: number } = {}, opts?: RequestOptions) { return this.post(`${this.path(storeId, orderId)}/accept`, params, opts); }
+  reject(storeId: string, orderId: string, params: { reason: string }, opts?: RequestOptions) { return this.post(`${this.path(storeId, orderId)}/reject`, params, opts); }
+  ready(storeId: string, orderId: string, opts?: RequestOptions) { return this.post(`${this.path(storeId, orderId)}/ready`, {}, opts); }
+  cancel(storeId: string, orderId: string, params: { reason: string }, opts?: RequestOptions) { return this.post(`${this.path(storeId, orderId)}/cancel`, params, opts); }
   /** Moves money (refund): Idempotency-Key required, sent automatically. */
   adjust(storeId: string, orderId: string, params: Params, opts?: RequestOptions) { return this.post(`${this.path(storeId, orderId)}/adjust`, params, opts); }
 }
@@ -187,18 +191,49 @@ export class WebhookEndpoints extends Resource {
 }
 
 export class Events extends Resource {
-  list(params: ListParams & { type?: string } = {}) { return this.page('events', params); }
-  retrieve(id: string) { return this.get(`events/${enc(id)}`); }
+  list(params: ListParams & { type?: string } = {}, opts?: RequestOptions) { return this.page('events', params, opts); }
+  retrieve(id: string, opts?: RequestOptions) { return this.get(`events/${enc(id)}`, undefined, opts); }
 }
 
 /** Test keys only. */
 export class Sandbox extends Resource {
-  advanceDelivery(id: string, params: { status?: string; reason?: string; failure_code?: string } = {}) { return this.post<Delivery>(`sandbox/deliveries/${enc(id)}/advance`, params); }
-  advanceErrand(id: string, params: Params = {}) { return this.post(`sandbox/errands/${enc(id)}/advance`, params); }
-  advanceRide(id: string, params: Params = {}) { return this.post(`sandbox/rides/${enc(id)}/advance`, params); }
-  advanceBillPurchase(id: string, params: Params = {}) { return this.post(`sandbox/bills/purchases/${enc(id)}/advance`, params); }
-  createStoreOrder(storeId: string, params: Params = {}) { return this.post(`sandbox/stores/${enc(storeId)}/orders`, params); }
-  advanceStoreOrder(storeId: string, orderId: string, params: Params = {}) { return this.post(`sandbox/stores/${enc(storeId)}/orders/${enc(orderId)}/advance`, params); }
+  advanceDelivery(id: string, params: { status?: string; reason?: string; failure_code?: string } = {}, opts?: RequestOptions) { return this.post<Delivery>(`sandbox/deliveries/${enc(id)}/advance`, params, opts); }
+  advanceErrand(id: string, params: Params = {}, opts?: RequestOptions) { return this.post(`sandbox/errands/${enc(id)}/advance`, params, opts); }
+  advanceRide(id: string, params: Params = {}, opts?: RequestOptions) { return this.post(`sandbox/rides/${enc(id)}/advance`, params, opts); }
+  advanceBillPurchase(id: string, params: Params = {}, opts?: RequestOptions) { return this.post(`sandbox/bills/purchases/${enc(id)}/advance`, params, opts); }
+  createStoreOrder(storeId: string, params: Params = {}, opts?: RequestOptions) { return this.post(`sandbox/stores/${enc(storeId)}/orders`, params, opts); }
+  advanceStoreOrder(storeId: string, orderId: string, params: Params = {}, opts?: RequestOptions) { return this.post(`sandbox/stores/${enc(storeId)}/orders/${enc(orderId)}/advance`, params, opts); }
+  /** Platforms: move a test connected account to under_review, active, restricted or rejected. */
+  advanceConnectedAccount(accountId: string, params: { to: 'under_review' | 'active' | 'restricted' | 'rejected'; requirement?: string | null }) { return this.post<ConnectedAccount>(`sandbox/connected-accounts/${enc(accountId)}/advance`, params, { kcaborAccount: null }); }
+  /** Platforms: simulate the merchant disconnecting your test account. */
+  deauthorizeConnectedAccountAsMerchant(accountId: string) { return this.post<ConnectedAccount>(`sandbox/connected-accounts/${enc(accountId)}/deauthorize-as-merchant`, {}, { kcaborAccount: null }); }
+  /** Platforms: approve a test account's store. */
+  approveConnectedAccountStore(accountId: string, storeId: string) { return this.post(`sandbox/connected-accounts/${enc(accountId)}/stores/${enc(storeId)}/approve`, {}, { kcaborAccount: null }); }
+  /** Platforms: suspend a test account's store. */
+  suspendConnectedAccountStore(accountId: string, storeId: string) { return this.post(`sandbox/connected-accounts/${enc(accountId)}/stores/${enc(storeId)}/suspend`, {}, { kcaborAccount: null }); }
+}
+
+/** Kcabor Connect (platforms): the merchants you onboard and run. These calls never carry the Kcabor-Account header. */
+export class ConnectedAccounts extends Resource {
+  list(params: ListParams & { status?: string; platform_reference?: string } = {}) { return this.page<ConnectedAccount>('connected-accounts', params, { kcaborAccount: null }); }
+  /** Needs an Idempotency-Key: the SDK sends one. */
+  create(params: CreateConnectedAccountParams, opts?: RequestOptions) { return this.post<ConnectedAccount>('connected-accounts', params, { ...opts, kcaborAccount: null }); }
+  retrieve(id: string) { return this.get<ConnectedAccount>(`connected-accounts/${enc(id)}`, undefined, { kcaborAccount: null }); }
+  update(id: string, params: UpdateConnectedAccountParams) { return this.patch<ConnectedAccount>(`connected-accounts/${enc(id)}`, params, { kcaborAccount: null }); }
+  /** Takes effect at once. */
+  deauthorize(id: string, params: { reason?: string } = {}, opts?: RequestOptions) { return this.post<ConnectedAccount>(`connected-accounts/${enc(id)}/deauthorize`, params, { ...opts, kcaborAccount: null }); }
+  /** A one-time hosted onboarding link. The url is shown once and never replayed, so no Idempotency-Key is sent. */
+  createOnboardingLink(id: string, params: { return_url: string; refresh_url: string; type?: 'account_onboarding' | 'account_update' }) {
+    return this.post<OnboardingLink>(`connected-accounts/${enc(id)}/onboarding-links`, params, { idempotencyKey: null, kcaborAccount: null });
+  }
+}
+
+/** "Connect with Kcabor" (OAuth with PKCE S256) for platforms. See also connectAuthorizeUrl(). */
+export class Connect extends Resource {
+  /** Redeem the single-use code (5 minutes). The response is the connected account: act for it with forAccount(). */
+  exchangeCode(params: { code: string; code_verifier: string; redirect_uri: string }) {
+    return this.post<ConnectedAccount>('connect/oauth/token', params, { idempotencyKey: null, kcaborAccount: null });
+  }
 }
 
 /** Customer Ordering API (/v1/customer/*), called with an OAuth access token. */

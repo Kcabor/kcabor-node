@@ -122,3 +122,34 @@ export class OAuth {
     return { status: response.status, body };
   }
 }
+
+export const CONNECT_AUTHORIZE_URL = 'https://partners.kcabor.com/connect/authorize';
+
+export interface ConnectAuthorizeParams {
+  /** Your platform's business id (biz_...). */
+  platform: string;
+  redirectUri: string;
+  scopes: string[];
+  state: string;
+  /** From generatePkce(): the S256 challenge. */
+  codeChallenge: string;
+  /** "test" is for members of your own team. Default live. */
+  environment?: 'test' | 'live';
+  /** Default https://partners.kcabor.com/connect/authorize. */
+  authorizeUrl?: string;
+}
+
+/** The "Connect with Kcabor" consent URL. Keep the PKCE verifier and state in the merchant's session, then call connect.exchangeCode(). */
+export function connectAuthorizeUrl(params: ConnectAuthorizeParams): string {
+  const query = new URLSearchParams({
+    platform: params.platform,
+    redirect_uri: params.redirectUri,
+    response_type: 'code',
+    scope: params.scopes.join(' '),
+    state: params.state,
+    code_challenge: params.codeChallenge,
+    code_challenge_method: 'S256',
+  });
+  if (params.environment === 'test') query.set('environment', 'test');
+  return `${params.authorizeUrl ?? CONNECT_AUTHORIZE_URL}?${query.toString()}`;
+}

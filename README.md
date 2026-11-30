@@ -45,7 +45,27 @@ await kcabor.sandbox.advanceDelivery(delivery.id, { status: 'picked_up' }); // t
 
 ## Resources
 
-`account`, `deliveryQuotes`, `deliveries`, `errands`, `rides`, `bills`, `billing`, `stores`, `catalogue`, `storeOrders`, `webhookEndpoints`, `events` and `sandbox` have the same methods as the [PHP SDK](../php/README.md#resources), with `list()` in place of `all()` and `delete()` in place of `remove()`. `kcabor.request(method, path, { query, body })` calls any endpoint the SDK does not cover yet.
+`account`, `deliveryQuotes`, `deliveries`, `errands`, `rides`, `bills`, `billing`, `stores`, `catalogue`, `storeOrders`, `webhookEndpoints`, `events`, `sandbox`, `connectedAccounts` and `connect` have the same methods as the [PHP SDK](../php/README.md#resources), with `list()` in place of `all()` and `delete()` in place of `remove()`. `kcabor.request(method, path, { query, body })` calls any endpoint the SDK does not cover yet.
+
+## Platforms (Kcabor Connect)
+
+If your business is an approved Kcabor platform, create connected accounts for your merchants and act for them with your own key. Nothing changes for a single business.
+
+```ts
+const account = await kcabor.connectedAccounts.create({ requested_scopes: ['stores:read', 'orders:read', 'orders:write'], platform_reference: 'shop-42' });
+const link = await kcabor.connectedAccounts.createOnboardingLink(account.id, { return_url: 'https://app.example.com/connected', refresh_url: 'https://app.example.com/reconnect' });
+// Send the merchant to link.url. When they return, retrieve the account: a redirect is not proof.
+
+const merchant = kcabor.forAccount(account.id); // every call carries Kcabor-Account: acct_...
+await merchant.stores.list();
+await kcabor.storeOrders.list('12', {}, { kcaborAccount: account.id }); // or for one request only
+```
+
+- `forAccount()` returns a new client; `forAccount(null)` goes back to the platform. The `kcaborAccount` client option and the per-request `kcaborAccount` option (the last argument of the store, catalogue, order, delivery, quote, billing, event and sandbox methods) do the same. `connectedAccounts` and `connect` never send the header.
+- Resources: `connectedAccounts.list/create/retrieve/update/deauthorize/createOnboardingLink`, `connect.exchangeCode`, and `sandbox.advanceConnectedAccount/deauthorizeConnectedAccountAsMerchant/approveConnectedAccountStore/suspendConnectedAccountStore`.
+- "Connect with Kcabor": `connectAuthorizeUrl({ platform, redirectUri, scopes, state, codeChallenge })` with `generatePkce()`, then `kcabor.connect.exchangeCode({ code, code_verifier, redirect_uri })`.
+- Errors: `account_not_active`, `account_restricted`, `scope_not_granted`, `platform_not_approved` and `connect_not_enabled` throw `ConnectAccountError` (a `PermissionError`). Other codes, such as `account_not_found`, `delivery_managed_by_platform` or `application_fee_not_allowed`, are in `error.code`.
+- Types: `ConnectedAccount`, `OnboardingLink`, `AccountRequirements`; a webhook event has `account` (and `platform` on a merchant's copy).
 
 ## Pagination
 
